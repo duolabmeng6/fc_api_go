@@ -1,0 +1,49 @@
+edition: 3.0.0
+name: fc-api-go
+access: default
+
+flow:
+  deploy:
+    - [fc_api_go]
+  remove:
+    - [fc_api_go]
+
+vars:
+  region: ${env('FC_DEPLOY_REGION', 'cn-hongkong')}
+  deployEnv: ${env('FC_DEPLOY_ENV', 'prod')}
+  functionPrefix: ${env('FC_DEPLOY_FUNCTION_PREFIX', 'fc-api-go')}
+  runtime: ${env('FC_RUNTIME', 'custom.debian11')}
+
+resources:
+  fc_api_go:
+    component: fc3
+    props:
+      region: ${vars.region}
+      functionName: ${vars.functionPrefix}-${vars.deployEnv}
+      description: Go Gin API for Alibaba Cloud Function Compute
+      runtime: ${vars.runtime}
+      code: ../../dist/fc
+      memorySize: 512
+      timeout: 30
+      internetAccess: true
+      customRuntimeConfig:
+        command:
+          - /code/bootstrap
+        port: 9000
+      environmentVariables:
+        ENV: ${vars.deployEnv}
+        PORT: "9000"
+      triggers:
+        - triggerName: httpTrigger
+          triggerType: http
+          triggerConfig:
+            authType: anonymous
+            disableURLInternet: false
+            methods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - PATCH
+              - HEAD
+              - OPTIONS

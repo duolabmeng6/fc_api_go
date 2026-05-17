@@ -1,0 +1,9 @@
+.DS_Store
+dist/
+logs/
+storage/
+deploy/docker/code/
+deploy/docker/logs/
+deploy/docker/storage/
+*.test
+coverage.out

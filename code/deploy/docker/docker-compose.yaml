@@ -1,0 +1,17 @@
+services:
+  fc-api-go:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: fc-api-go:latest
+    container_name: fc-api-go
+    restart: unless-stopped
+    environment:
+      ENV: ${ENV:-prod}
+      PORT: ${PORT:-9000}
+      FC_FUNC_CODE_PATH: /app
+    ports:
+      - "${HOST_PORT:-9000}:9000"
+    volumes:
+      - ./logs:/app/logs
+      - ./storage:/app/storage

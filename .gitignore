@@ -1,0 +1,24 @@
+.DS_Store
+
+# Local env files
+code/.env.*
+code/deploy/fc/.env.serverless
+code/deploy/fc/.env.serverless.*
+!code/.env.example
+!code/deploy/fc/.env.serverless.example
+
+# Build/runtime output
+code/dist/
+code/logs/
+code/storage/
+code/deploy/docker/code/
+code/deploy/docker/logs/
+code/deploy/docker/storage/
+
+# Go
+*.test
+coverage.out
+
+# Editor
+.idea/
+.vscode/
