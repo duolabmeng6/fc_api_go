@@ -45,7 +45,7 @@ curl -X POST 'http://127.0.0.1:9000/upload' -F 'file=@demo.png'
 .
 ├── README.md
 ├── docs/
-│   ├── 文档目录.md
+│   ├── readme.md
 │   ├── 接口清单.md
 │   ├── 快速开始与命令.md
 │   ├── 项目架构.md
@@ -63,7 +63,7 @@ curl -X POST 'http://127.0.0.1:9000/upload' -F 'file=@demo.png'
 
 ## 文档
 
-- [文档目录](docs/文档目录.md)
+- [文档目录](docs/readme.md)
 - [接口清单](docs/接口清单.md)
 - [快速开始与命令](docs/快速开始与命令.md)
 - [项目架构](docs/项目架构.md)
