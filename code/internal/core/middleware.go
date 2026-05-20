@@ -228,15 +228,26 @@ func logResponse(c *gin.Context, body *bytes.Buffer, summary *requestSummary, cl
 		"status_code":   status,
 		"duration_ms":   roundDurationMS(time.Since(start)),
 		"request_body":  requestBody,
-		"response_body": summarizeResponseBody(c.Writer.Header().Get("content-type"), body),
 		"client_ip":     clientIP,
 		"request_id":    c.GetString(ContextRequestID),
 		"fc_request_id": c.GetString(ContextFCRequestID),
+	}
+	if shouldLogResponseBody(c) {
+		fields["response_body"] = summarizeResponseBody(c.Writer.Header().Get("content-type"), body)
 	}
 	for key, value := range fcContext {
 		fields[key] = value
 	}
 	GetLogger("app").Info("Response sent", fields)
+}
+
+func shouldLogResponseBody(c *gin.Context) bool {
+	value, ok := c.Get(ContextLogResponse)
+	if !ok {
+		return true
+	}
+	enabled, ok := value.(bool)
+	return !ok || enabled
 }
 
 func (s requestSummary) AsLogBody() map[string]any {

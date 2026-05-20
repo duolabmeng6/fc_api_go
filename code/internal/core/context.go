@@ -9,6 +9,7 @@ const (
 	ContextFormBody    = "form_body"
 	ContextFilesInfo   = "files_info"
 	ContextParamsCache = "params_cache"
+	ContextLogResponse = "log_response"
 )
 
 type FCContext map[string]any
