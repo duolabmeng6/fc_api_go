@@ -18,12 +18,39 @@ import (
 
 type bodyLogWriter struct {
 	gin.ResponseWriter
-	body *bytes.Buffer
+	context   *gin.Context
+	body      *bytes.Buffer
+	limit     int64
+	truncated bool
 }
 
-func (w bodyLogWriter) Write(data []byte) (int, error) {
-	w.body.Write(data)
-	return w.ResponseWriter.Write(data)
+func (w *bodyLogWriter) Write(data []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(data)
+	if n > 0 {
+		w.body.Write(data[:w.captureLength(n)])
+	}
+	return n, err
+}
+
+func (w *bodyLogWriter) WriteString(data string) (int, error) {
+	n, err := w.ResponseWriter.WriteString(data)
+	if n > 0 {
+		w.body.WriteString(data[:w.captureLength(n)])
+	}
+	return n, err
+}
+
+func (w *bodyLogWriter) captureLength(size int) int {
+	if !shouldLogResponseBody(w.context) {
+		w.truncated = true
+		return 0
+	}
+	remaining := w.limit - int64(w.body.Len())
+	if int64(size) > remaining {
+		w.truncated = true
+		return int(remaining)
+	}
+	return size
 }
 
 type requestSummary struct {
@@ -53,7 +80,7 @@ func RequestLifecycleMiddleware(requestBodyLimit int64) gin.HandlerFunc {
 			c.Header("x-fc-request-id", fcRequestID)
 		}
 
-		writer := &bodyLogWriter{ResponseWriter: c.Writer, body: bytes.NewBuffer(nil)}
+		writer := &bodyLogWriter{ResponseWriter: c.Writer, context: c, body: bytes.NewBuffer(nil), limit: logBodyMaxBytes()}
 		c.Writer = writer
 
 		defer func() {
@@ -66,7 +93,7 @@ func RequestLifecycleMiddleware(requestBodyLimit int64) gin.HandlerFunc {
 				if !c.Writer.Written() {
 					JSON(c, gin.H{}, JSONOptions{Code: 500, Status: 500, Msg: "服务器内部错误"})
 				}
-				logResponse(c, writer.body, nil, clientIP, fcContext, start)
+				logResponse(c, writer, nil, clientIP, fcContext, start)
 				c.Abort()
 			}
 		}()
@@ -77,7 +104,7 @@ func RequestLifecycleMiddleware(requestBodyLimit int64) gin.HandlerFunc {
 		if summary.TooLarge {
 			JSON(c, gin.H{}, JSONOptions{Code: 413, Status: 413, Msg: "上传内容过大"})
 			c.Abort()
-			logResponse(c, writer.body, &summary, clientIP, fcContext, start)
+			logResponse(c, writer, &summary, clientIP, fcContext, start)
 			return
 		}
 
@@ -87,7 +114,7 @@ func RequestLifecycleMiddleware(requestBodyLimit int64) gin.HandlerFunc {
 			writeAppError(c, c.Errors.Last().Err)
 		}
 
-		logResponse(c, writer.body, &summary, clientIP, fcContext, start)
+		logResponse(c, writer, &summary, clientIP, fcContext, start)
 	}
 }
 
@@ -212,7 +239,7 @@ func logRequest(c *gin.Context, summary requestSummary, clientIP string, fcConte
 	GetLogger("app").Info("Request received", fields)
 }
 
-func logResponse(c *gin.Context, body *bytes.Buffer, summary *requestSummary, clientIP string, fcContext FCContext, start time.Time) {
+func logResponse(c *gin.Context, writer *bodyLogWriter, summary *requestSummary, clientIP string, fcContext FCContext, start time.Time) {
 	status := c.Writer.Status()
 	if status == 0 {
 		status = http.StatusOK
@@ -233,7 +260,16 @@ func logResponse(c *gin.Context, body *bytes.Buffer, summary *requestSummary, cl
 		"fc_request_id": c.GetString(ContextFCRequestID),
 	}
 	if shouldLogResponseBody(c) {
-		fields["response_body"] = summarizeResponseBody(c.Writer.Header().Get("content-type"), body)
+		contentType := c.Writer.Header().Get("content-type")
+		if writer.truncated && strings.Contains(strings.ToLower(contentType), "json") {
+			// Partial JSON cannot be decoded and key-based redaction would be bypassed.
+			fields["response_body"] = "[truncated]"
+		} else {
+			fields["response_body"] = summarizeResponseBody(contentType, writer.body)
+		}
+		if writer.truncated {
+			fields["response_body_truncated"] = true
+		}
 	}
 	for key, value := range fcContext {
 		fields[key] = value

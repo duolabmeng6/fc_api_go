@@ -129,13 +129,18 @@ func isEmptyLogValue(value any) bool {
 	return false
 }
 
-func truncateLogString(value string) string {
+func logBodyMaxBytes() int64 {
 	limit := int64(65536)
 	if raw := os.Getenv("LOG_BODY_MAX_BYTES"); raw != "" {
 		if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil && parsed > 0 {
 			limit = parsed
 		}
 	}
+	return limit
+}
+
+func truncateLogString(value string) string {
+	limit := logBodyMaxBytes()
 	if int64(len(value)) <= limit {
 		return value
 	}
